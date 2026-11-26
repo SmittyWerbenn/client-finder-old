@@ -8,7 +8,7 @@ type Listing = { devices: Device[]; gateway: { ok: boolean; url: string } };
 
 const isLoggedIn = (d: Device) => d.state === 'logged_in';
 
-export default function DevicesPanel() {
+export default function DevicesPanel({ embedded = false }: { embedded?: boolean }) {
   const [data, setData] = useState<Listing | null>(null);
   const [newId, setNewId] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -83,10 +83,10 @@ export default function DevicesPanel() {
     apiFetch(`/api/admin/devices/${id}?action=${action}`, { method: 'POST' });
 
   return (
-    <div className="dash">
+    <div className={embedded ? 'devices-section' : 'dash'} style={embedded ? { display: 'grid', gap: 16 } : undefined}>
       <div className="page-head">
         <div>
-          <h1>Pengaturan Device</h1>
+          {embedded ? <h2>Device WhatsApp</h2> : <h1>Pengaturan Device</h1>}
           {data ? (
             <p className="muted">
               Status gateway:{' '}
@@ -104,7 +104,7 @@ export default function DevicesPanel() {
       <div className="card">
         <form
           className="device-add"
-          style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', padding: 4 }}
+          style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', padding: 20 }}
           onSubmit={(e) => {
             e.preventDefault();
             const id = newId.trim();

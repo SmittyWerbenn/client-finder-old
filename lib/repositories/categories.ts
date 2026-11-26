@@ -184,6 +184,9 @@ export async function deleteCategory(user: SessionUser, id: string): Promise<voi
 }
 
 /** Pulihkan katalog global yang hilang (khusus Superadmin). */
+const DEFAULT_WA_TEMPLATE =
+  'Halo Admin {{business_name}}, salam kenal. Saya {{sender_name}} dari {{company}}. Kami ada proposal sinergi untuk {{business_name}} di {{city}}. Mohon bantuannya untuk diteruskan ke Bapak/Ibu PIC atau pemilik terkait? Terima kasih atas bantuannya.';
+
 export async function restoreGlobalCategories(): Promise<void> {
   const db = await getDatabase();
   const rows = await db.all<{ id: string }>('SELECT id FROM categories WHERE is_global = TRUE');
@@ -195,9 +198,9 @@ export async function restoreGlobalCategories(): Promise<void> {
   await db.batch(
     missing.map((item) => ({
       sql: `INSERT INTO categories
-              (id, owner_id, sector, sub_category, keyword, pitch, is_global, created_at, updated_at)
-            VALUES (?, NULL, ?, ?, ?, ?, TRUE, ?, ?)`,
-      params: [item.id, item.sector, item.subCategory, item.keyword, item.pitch, now, now],
+              (id, owner_id, sector, sub_category, keyword, pitch, wa_template, is_global, created_at, updated_at)
+            VALUES (?, NULL, ?, ?, ?, ?, ?, TRUE, ?, ?)`,
+      params: [item.id, item.sector, item.subCategory, item.keyword, item.pitch, DEFAULT_WA_TEMPLATE, now, now],
     })),
   );
 }

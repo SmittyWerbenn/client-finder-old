@@ -45,7 +45,6 @@ export default function AppShell({
     { href: '/console/api-usage', label: 'API Usage Metrics', icon: '▦', visible: isAdmin(user.role) },
     { href: '/console/users', label: 'Manajemen User', icon: '☷', visible: user.role === 'SUPERADMIN' },
     { href: '/console/settings', label: 'Pengaturan', icon: '⚙', visible: true },
-    { href: '/console/devices', label: 'Pengaturan Device', icon: '⚙', visible: user.role === 'SUPERADMIN' },
   ];
 
   const current = [...nav].sort((a, b) => b.href.length - a.href.length).find((item) => pathname === item.href) ?? nav[0];

@@ -1,0 +1,1 @@
+UPDATE `categories` SET `wa_template` = 'Halo Admin {{business_name}}, salam kenal. Saya {{sender_name}} dari {{company}}. Kami ada proposal sinergi untuk {{business_name}} di {{city}}. Mohon bantuannya untuk diteruskan ke Bapak/Ibu PIC atau pemilik terkait? Terima kasih atas bantuannya.' WHERE `wa_template` = '';
