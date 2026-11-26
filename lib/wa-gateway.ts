@@ -118,6 +118,15 @@ export async function sendText(phone: string, message: string): Promise<void> {
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new HttpError(502, 'WA_SEND_FAILED', body?.message || `Gateway error ${res.status}`);
+    const raw = body?.message || `Gateway error ${res.status}`;
+    // Status 4xx (bukan 5xx) supaya proxy di depan tidak mengganti body JSON dengan halaman HTML error.
+    if (/463|timelock|reach-out/i.test(raw)) {
+      throw new HttpError(
+        422,
+        'WA_REACH_OUT_LIMIT',
+        'WhatsApp membatasi pengiriman ke nomor baru (error 463, anti-spam). Nomor pengirim mungkin baru/jarang aktif. Kirim manual dari HP sekali, kurangi frekuensi, lalu coba lagi nanti.',
+      );
+    }
+    throw new HttpError(422, 'WA_SEND_FAILED', raw.length > 300 ? `${raw.slice(0, 300)}…` : raw);
   }
 }

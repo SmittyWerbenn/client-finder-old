@@ -52,7 +52,11 @@ export async function apiFetch<T>(input: string, init?: RequestInit): Promise<T>
 
   const payload = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
   if (!payload) {
-    throw new ApiClientError(response.status, 'INVALID_RESPONSE', 'Respons server tidak dapat dibaca.');
+    throw new ApiClientError(
+        response.status,
+        'INVALID_RESPONSE',
+        `Server membalas tidak valid (HTTP ${response.status}). Coba lagi sebentar.`,
+      );
   }
   if (!response.ok || !payload.ok) {
     const error = payload.ok ? null : payload.error;
