@@ -47,6 +47,10 @@ services:
       DOKU_CHECKOUT_URL_SANDBOX: ${DOKU_CHECKOUT_URL_SANDBOX:-https://api-sandbox.doku.com/checkout/v1/payment}
       DOKU_CHECKOUT_URL_PROD: ${DOKU_CHECKOUT_URL_PROD:-https://api.doku.com/checkout/v1/payment}
       NEXT_PUBLIC_ADMIN_WHATSAPP: ${NEXT_PUBLIC_ADMIN_WHATSAPP:-}
+      # ── WhatsApp gateway (gowa) ──────────────────────────────────────────
+      WA_GATEWAY_URL: ${WA_GATEWAY_URL:-https://wa-gateway.rextop.id}
+      WA_GATEWAY_USER: ${WA_GATEWAY_USER:-}
+      WA_GATEWAY_PASSWORD: ${WA_GATEWAY_PASSWORD:-}
 
 volumes:
   pgdata:
