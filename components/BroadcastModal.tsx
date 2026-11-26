@@ -7,7 +7,10 @@ import { normalizeWaPhone, renderTemplate, templateContextFor, templateForLead, 
 import { useMassBroadcastQueue } from '@/lib/useMassBroadcastQueue';
 
 const AUTO = '__auto__';
-const DELAY_SEC = 5;
+const DELAY_MIN_SEC = 10;
+const DELAY_MAX_SEC = 20;
+const DELAY_SEC = (DELAY_MIN_SEC + DELAY_MAX_SEC) / 2;
+const DELAY_LABEL = `${DELAY_MIN_SEC}–${DELAY_MAX_SEC}`;
 
 function formatDuration(totalSeconds: number) {
   const seconds = Math.max(0, Math.round(totalSeconds));
@@ -129,7 +132,7 @@ export default function BroadcastModal({
       notify('Belum ada template pesan untuk dipakai.', true);
       return;
     }
-    const ok = start({ leads: recipients, pick, delayMinSec: DELAY_SEC, delayMaxSec: DELAY_SEC, city });
+    const ok = start({ leads: recipients, pick, delayMinSec: DELAY_MIN_SEC, delayMaxSec: DELAY_MAX_SEC, city });
     if (!ok) notify('Tidak ada nomor WhatsApp valid di tabel ini.', true);
   }
 
@@ -145,7 +148,7 @@ export default function BroadcastModal({
           <div>
             <h2>Broadcast WhatsApp</h2>
             <p>
-              Kirim pesan ke {recipients.length} kontak · jeda {DELAY_SEC} dtk per pesan
+              Kirim pesan ke {recipients.length} kontak · jeda acak {DELAY_LABEL} dtk per pesan
             </p>
           </div>
           <button type="button" className="modal-close" onClick={requestClose} aria-label="Tutup">
@@ -213,7 +216,7 @@ export default function BroadcastModal({
                 <span>Estimasi waktu</span>
                 <strong>± {estimate}</strong>
                 <small>
-                  {recipients.length} pesan · jeda {DELAY_SEC} dtk per pesan
+                  {recipients.length} pesan · jeda acak {DELAY_LABEL} dtk per pesan
                 </small>
               </div>
 
@@ -226,7 +229,7 @@ export default function BroadcastModal({
 
               <p className="broadcast-hint">
                 <b>Dikirim otomatis:</b> pesan langsung dikirim lewat device WhatsApp yang terhubung, tanpa membuka
-                tab wa.me, dengan jeda {DELAY_SEC} detik antar pesan. Teks spintax diacak per nomor. Jangan tutup tab
+                tab wa.me, dengan jeda acak {DELAY_LABEL} detik antar pesan (agar tidak terdeteksi spam). Teks spintax diacak per nomor. Jangan tutup tab
                 ClientFinder selama broadcast berjalan.
               </p>
             </>

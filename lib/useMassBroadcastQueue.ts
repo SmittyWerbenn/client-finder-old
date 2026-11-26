@@ -105,7 +105,7 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
     setSnapshot((prev) => ({ ...prev, phase, nextIn: 0, elapsed: elapsedNow() }));
   }
 
-  /** Jeda acak 5–15 detik (dapat dikonfigurasi) per pengiriman. */
+  /** Jeda acak (min–max detik) (dapat dikonfigurasi) per pengiriman. */
   function randomDelay(): number {
     const min = Math.max(1, delayMinRef.current);
     const max = Math.max(min, delayMaxRef.current);
@@ -166,6 +166,12 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
       currentName: item.lead.name,
       nextIn: isLast ? 0 : Math.ceil(nextDelayRef.current),
     }));
+
+    // Kena pembatasan anti-spam WhatsApp: lanjut mengirim hanya memperparah, jadi hentikan antrean.
+    if (!ok && error && /463|anti-spam/i.test(error)) {
+      finish('stopped');
+      return;
+    }
 
     if ((phaseRef.current as BroadcastPhase) === 'stopped') return;
     if (isLast) finish('done');
