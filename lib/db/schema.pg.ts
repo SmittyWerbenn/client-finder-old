@@ -44,6 +44,7 @@ export const categories = pgTable(
     subCategory: text('sub_category').notNull(),
     keyword: text('keyword').notNull(),
     pitch: text('pitch').notNull(),
+    waTemplate: text('wa_template').notNull().default(''),
     isGlobal: boolean('is_global').notNull().default(false),
     createdAt: bigint('created_at', { mode: 'number' }).notNull(),
     updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
@@ -148,3 +149,12 @@ export const orders = pgTable(
     index('orders_created_idx').on(table.createdAt),
   ],
 );
+
+export const userSettings = pgTable('user_settings', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  senderName: text('sender_name').notNull().default(''),
+  company: text('company').notNull().default(''),
+  updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+});

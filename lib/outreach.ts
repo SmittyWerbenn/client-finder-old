@@ -10,6 +10,8 @@ export type WaTemplate = {
   body: string;
   /** Kelompok preset di modal broadcast (mis. Gatekeeper). */
   category?: string;
+  /** Kunci `sektor|sub-kategori` (huruf kecil) bila template berasal dari kategori. */
+  match?: string;
 };
 
 export type ProspectFilters = {
@@ -62,6 +64,36 @@ export const LEAD_STATUSES: { value: LeadStatus; label: string; hint: string }[]
 ];
 
 export const DEFAULT_TEMPLATES = templatesSeed as WaTemplate[];
+
+export type SenderInfo = { senderName: string; company: string };
+
+/** Isi {{sender_name}} dan {{company}} (dari menu Pengaturan) pada body template. */
+export function applySender(body: string, sender: SenderInfo): string {
+  return body
+    .replaceAll('{{sender_name}}', sender.senderName.trim() || '(nama Anda)')
+    .replaceAll('{{company}}', sender.company.trim() || '(nama bisnis Anda)');
+}
+
+export function categoryMatchKey(sector: string, subCategory: string): string {
+  return `${sector}|${subCategory}`.toLowerCase();
+}
+
+/** Template bawaan + template per kategori, dengan nama pengirim & perusahaan sudah terisi. */
+export function buildTemplates(
+  categories: { id: string; sector: string; subCategory: string; waTemplate: string }[],
+  sender: SenderInfo,
+): WaTemplate[] {
+  const fromCategories: WaTemplate[] = categories
+    .filter((item) => item.waTemplate.trim())
+    .map((item) => ({
+      id: `cat-${item.id}`,
+      name: `[Kategori] ${item.sector} – ${item.subCategory}`,
+      category: 'Kategori',
+      match: categoryMatchKey(item.sector, item.subCategory),
+      body: applySender(item.waTemplate, sender),
+    }));
+  return [...fromCategories, ...DEFAULT_TEMPLATES.map((item) => ({ ...item, body: applySender(item.body, sender) }))];
+}
 
 export const CATALOG_URL = process.env.NEXT_PUBLIC_CATALOG_URL?.trim() || 'https://client-finder.frel.cloud/katalog';
 

@@ -42,6 +42,7 @@ export const categories = sqliteTable(
     subCategory: text('sub_category').notNull(),
     keyword: text('keyword').notNull(),
     pitch: text('pitch').notNull(),
+    waTemplate: text('wa_template').notNull().default(''),
     isGlobal: integer('is_global', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
@@ -162,3 +163,12 @@ export const orders = sqliteTable(
     index('orders_created_idx').on(table.createdAt),
   ],
 );
+
+export const userSettings = sqliteTable('user_settings', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  senderName: text('sender_name').notNull().default(''),
+  company: text('company').notNull().default(''),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});

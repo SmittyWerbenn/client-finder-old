@@ -44,6 +44,7 @@ export default function AppShell({
     { href: '/console/categories', label: 'Kategori & Pitch', icon: '◇', visible: true },
     { href: '/console/api-usage', label: 'API Usage Metrics', icon: '▦', visible: isAdmin(user.role) },
     { href: '/console/users', label: 'Manajemen User', icon: '☷', visible: user.role === 'SUPERADMIN' },
+    { href: '/console/settings', label: 'Pengaturan', icon: '⚙', visible: true },
     { href: '/console/devices', label: 'Pengaturan Device', icon: '⚙', visible: user.role === 'SUPERADMIN' },
   ];
 

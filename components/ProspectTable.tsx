@@ -9,6 +9,7 @@ import {
   linkedInXrayUrl,
   normalizeWaPhone,
   waLink,
+  categoryMatchKey,
   type WaTemplate,
 } from '@/lib/outreach';
 
@@ -90,6 +91,11 @@ export default function ProspectTable({
       document.removeEventListener('keydown', onKey);
     };
   }, [openMenu]);
+
+  function preferredTemplate(lead: Lead): WaTemplate | undefined {
+    const key = categoryMatchKey(lead.sector, lead.subCategory);
+    return templates.find((item) => item.match === key) ?? templates.find((item) => !item.match) ?? templates[0];
+  }
 
   function sendWa(lead: Lead, template: WaTemplate) {
     const url = waLink(lead, template.body, city || lead.city || '');
@@ -311,7 +317,10 @@ export default function ProspectTable({
                               type="button"
                               className="btn btn-sm btn-wa"
                               disabled={!phone || templates.length === 0}
-                              onClick={() => templates[0] && sendWa(row, templates[0])}
+                              onClick={() => {
+                                const tpl = preferredTemplate(row);
+                                if (tpl) sendWa(row, tpl);
+                              }}
                               title={phone ? 'Kirim WhatsApp dengan template pertama' : 'Nomor WhatsApp tidak tersedia'}
                               aria-label={`Kirim WhatsApp ke ${row.name}`}
                             >

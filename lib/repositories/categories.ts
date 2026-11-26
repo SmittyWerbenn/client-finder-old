@@ -14,6 +14,7 @@ type CategoryRow = {
   sub_category: string;
   keyword: string;
   pitch: string;
+  wa_template?: string | null;
   is_global: unknown;
   created_at: unknown;
   updated_at: unknown;
@@ -28,6 +29,7 @@ function serialize(row: CategoryRow): Category {
     subCategory: String(row.sub_category),
     keyword: String(row.keyword),
     pitch: String(row.pitch),
+    waTemplate: row.wa_template ? String(row.wa_template) : '',
     isGlobal: normalizeBool(row.is_global),
     createdAt: new Date(normalizeNumber(row.created_at)).toISOString(),
     updatedAt: new Date(normalizeNumber(row.updated_at)).toISOString(),
@@ -132,9 +134,9 @@ export async function createCategory(user: SessionUser, input: CategoryInput): P
   const id = crypto.randomUUID();
   await db.run(
     `INSERT INTO categories
-       (id, owner_id, sector, sub_category, keyword, pitch, is_global, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, owner.ownerId, input.sector, input.subCategory, input.keyword, input.pitch, owner.isGlobal, now, now],
+       (id, owner_id, sector, sub_category, keyword, pitch, wa_template, is_global, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, owner.ownerId, input.sector, input.subCategory, input.keyword, input.pitch, input.waTemplate ?? '', owner.isGlobal, now, now],
   );
   return getCategoryFor(user, id);
 }
@@ -155,7 +157,7 @@ export async function updateCategory(user: SessionUser, id: string, input: Categ
 
   await db.run(
     `UPDATE categories
-     SET owner_id = ?, is_global = ?, sector = ?, sub_category = ?, keyword = ?, pitch = ?, updated_at = ?
+     SET owner_id = ?, is_global = ?, sector = ?, sub_category = ?, keyword = ?, pitch = ?, wa_template = ?, updated_at = ?
      WHERE id = ?`,
     [
       owner.ownerId,
@@ -164,6 +166,7 @@ export async function updateCategory(user: SessionUser, id: string, input: Categ
       input.subCategory,
       input.keyword,
       input.pitch,
+      input.waTemplate ?? '',
       Date.now(),
       id,
     ],

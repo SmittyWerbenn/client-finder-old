@@ -10,6 +10,8 @@ export type Category = {
   subCategory: string;
   keyword: string;
   pitch: string;
+  /** Template chat WhatsApp untuk kategori ini (boleh kosong). */
+  waTemplate: string;
   isGlobal: boolean;
   createdAt: string;
   updatedAt: string;

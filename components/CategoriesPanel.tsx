@@ -9,10 +9,11 @@ type Form = {
   subCategory: string;
   keyword: string;
   pitch: string;
+  waTemplate: string;
   ownerId: string;
 };
 
-const EMPTY: Form = { sector: '', subCategory: '', keyword: '', pitch: '', ownerId: '' };
+const EMPTY: Form = { sector: '', subCategory: '', keyword: '', pitch: '', waTemplate: '', ownerId: '' };
 
 export default function CategoriesPanel({
   initialCategories,
@@ -55,6 +56,7 @@ export default function CategoriesPanel({
       subCategory: category.subCategory,
       keyword: category.keyword,
       pitch: category.pitch,
+      waTemplate: category.waTemplate,
       ownerId: category.ownerId ?? '',
     });
     setError(null);
@@ -79,6 +81,7 @@ export default function CategoriesPanel({
         subCategory: form.subCategory,
         keyword: form.keyword,
         pitch: form.pitch,
+        waTemplate: form.waTemplate,
         ...(isSuperadmin ? { ownerId: form.ownerId || null } : {}),
       };
       await apiFetch(editingId ? `/api/categories/${encodeURIComponent(editingId)}` : '/api/categories', {
@@ -173,6 +176,21 @@ export default function CategoriesPanel({
               <textarea className="textarea" value={form.pitch} onChange={(e) => setForm({ ...form, pitch: e.target.value })} maxLength={700} required />
             </label>
 
+            <label className="field">
+              <span>Template chat WhatsApp (opsional)</span>
+              <textarea
+                className="textarea"
+                rows={5}
+                value={form.waTemplate}
+                onChange={(e) => setForm({ ...form, waTemplate: e.target.value })}
+                maxLength={1500}
+                placeholder="Halo {{business_name}}, saya {{sender_name}} dari {{company}}..."
+              />
+              <small className="muted">
+                Placeholder: {'{{business_name}} {{city}} {{pitch_angle}} {{catalog_url}} {{sender_name}} {{company}}'}. Variasi: {'{Halo|Hai|Selamat siang}'}. Nama &amp; perusahaan diatur di menu Pengaturan.
+              </small>
+            </label>
+
             {isSuperadmin ? (
               <label className="field">
                 <span>Pemilik kategori</span>
@@ -236,6 +254,7 @@ export default function CategoriesPanel({
                       </div>
                     </div>
                     <div className="cat-pitch">{category.pitch}</div>
+                    {category.waTemplate ? <div className="cell-sub">Template WA: {category.waTemplate.slice(0, 80)}{category.waTemplate.length > 80 ? '…' : ''}</div> : null}
                   </div>
                 ))}
               </div>

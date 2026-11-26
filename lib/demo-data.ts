@@ -26,6 +26,7 @@ export const DEMO_CATEGORIES: Category[] = DEFAULT_CATEGORIES.map((category) => 
   ...category,
   ownerId: null,
   ownerName: null,
+  waTemplate: '',
   isGlobal: true,
   createdAt: CATALOG_CREATED,
   updatedAt: CATALOG_CREATED,

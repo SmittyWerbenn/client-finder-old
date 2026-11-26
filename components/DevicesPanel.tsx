@@ -87,15 +87,14 @@ export default function DevicesPanel() {
       <div className="page-head">
         <div>
           <h1>Pengaturan Device</h1>
-          <p className="muted">
-            WhatsApp gateway:{' '}
-            <strong>{data?.gateway.url ?? '…'}</strong>{' '}
-            {data ? (
+          {data ? (
+            <p className="muted">
+              Status gateway:{' '}
               <span className={`status-badge ${data.gateway.ok ? 'is-positive' : 'is-negative'}`}>
                 {data.gateway.ok ? 'Terhubung' : 'Tidak terhubung'}
               </span>
-            ) : null}
-          </p>
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -105,6 +104,7 @@ export default function DevicesPanel() {
       <div className="card">
         <form
           className="device-add"
+          style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', padding: 4 }}
           onSubmit={(e) => {
             e.preventDefault();
             const id = newId.trim();
@@ -117,13 +117,14 @@ export default function DevicesPanel() {
         >
           <input
             className="input"
+            style={{ flex: '1 1 260px', minWidth: 0 }}
             placeholder="ID device baru, mis. cs-toko"
             value={newId}
             onChange={(e) => setNewId(e.target.value)}
             pattern="[a-zA-Z0-9_\-]{2,40}"
             required
           />
-          <button className="btn btn-primary" disabled={busy === 'add'}>
+          <button className="btn btn-primary" style={{ flex: '0 0 auto' }} disabled={busy === 'add'}>
             Tambah & Scan QR
           </button>
         </form>

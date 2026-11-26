@@ -34,6 +34,7 @@ export const categoryInputSchema = z.object({
   subCategory: shortText('Sub-kategori', 2, 80),
   keyword: shortText('Keyword', 2, 120),
   pitch: shortText('Pitch angle', 10, 700),
+  waTemplate: z.string().trim().max(1500).optional().default(''),
   ownerId: z.string().trim().min(1).nullable().optional(),
 });
 

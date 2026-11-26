@@ -4,8 +4,9 @@ import { getUsageSnapshot } from '@/lib/api-tracker';
 import { getSessionUser } from '@/lib/auth';
 import { DEMO_CATEGORIES, DEMO_LEADS, DEMO_USAGE, DEMO_USER } from '@/lib/demo-data';
 import { isDemoMode } from '@/lib/demo-mode';
-import { DEFAULT_TEMPLATES } from '@/lib/outreach';
+import { buildTemplates } from '@/lib/outreach';
 import { listCategoriesFor } from '@/lib/repositories/categories';
+import { getUserSettings } from '@/lib/repositories/settings';
 import { listLeads } from '@/lib/repositories/leads';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export default async function ConsoleHomePage({
         initialCategories={DEMO_CATEGORIES}
         initialLeads={DEMO_LEADS}
         initialUsage={DEMO_USAGE}
-        templates={DEFAULT_TEMPLATES}
+        templates={buildTemplates([], { senderName: 'Tim Anda', company: 'Perusahaan Anda' })}
         demo
       />
     );
@@ -33,10 +34,11 @@ export default async function ConsoleHomePage({
   const user = await getSessionUser();
   if (!user) redirect('/console/login');
 
-  const [categories, leads, usage] = await Promise.all([
+  const [categories, leads, usage, sender] = await Promise.all([
     listCategoriesFor(user),
     listLeads(user, { limit: 200 }),
     getUsageSnapshot(user.id, user.role),
+    getUserSettings(user.id),
   ]);
 
   return (
@@ -45,7 +47,7 @@ export default async function ConsoleHomePage({
       initialCategories={categories}
       initialLeads={leads}
       initialUsage={usage}
-      templates={DEFAULT_TEMPLATES}
+      templates={buildTemplates(categories, sender)}
       denied={(await searchParams).denied === '1'}
     />
   );
