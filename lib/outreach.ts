@@ -78,6 +78,18 @@ export function categoryMatchKey(sector: string, subCategory: string): string {
   return `${sector}|${subCategory}`.toLowerCase();
 }
 
+/** Template yang cocok untuk satu lead: kategori persis, lalu sektor yang sama, lalu template umum. */
+export function templateForLead(lead: { sector: string; subCategory: string }, templates: WaTemplate[]): WaTemplate | undefined {
+  const exact = categoryMatchKey(lead.sector, lead.subCategory);
+  const sector = `${lead.sector}|`.toLowerCase();
+  return (
+    templates.find((item) => item.match === exact) ??
+    templates.find((item) => item.match?.startsWith(sector)) ??
+    templates.find((item) => !item.match) ??
+    templates[0]
+  );
+}
+
 /** Template bawaan + template per kategori, dengan nama pengirim & perusahaan sudah terisi. */
 export function buildTemplates(
   categories: { id: string; sector: string; subCategory: string; waTemplate: string }[],

@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { Lead, LeadStatus } from '@/lib/types';
-import { normalizeWaPhone, renderTemplate, templateContextFor, type WaTemplate } from '@/lib/outreach';
+import { normalizeWaPhone, renderTemplate, templateContextFor, templateForLead, type WaTemplate } from '@/lib/outreach';
 import { useMassBroadcastQueue } from '@/lib/useMassBroadcastQueue';
 
+const AUTO = '__auto__';
 const DELAY_MIN = 5;
 const DELAY_MAX = 15;
 
@@ -32,7 +33,7 @@ export default function BroadcastModal({
   onClose: () => void;
   notify: (message: string, isError?: boolean) => void;
 }) {
-  const [templateId, setTemplateId] = useState(templates[0]?.id ?? '');
+  const [templateId, setTemplateId] = useState(AUTO);
   const [preset, setPreset] = useState('all');
 
   const { snapshot, start, pause, resume, stop, reset } = useMassBroadcastQueue({
@@ -60,7 +61,10 @@ export default function BroadcastModal({
     [recipients],
   );
 
-  const template = visibleTemplates.find((item) => item.id === templateId) ?? visibleTemplates[0] ?? templates[0] ?? null;
+  const auto = templateId === AUTO;
+  const manual = auto ? null : (visibleTemplates.find((item) => item.id === templateId) ?? visibleTemplates[0] ?? templates[0] ?? null);
+  const pick = (lead: Lead) => (manual ? manual : templateForLead(lead, templates));
+  const template = recipients[0] ? pick(recipients[0]) ?? null : manual;
   const busy = snapshot.phase === 'running' || snapshot.phase === 'paused';
   const finished = snapshot.phase === 'done' || snapshot.phase === 'stopped';
   const percent = snapshot.total > 0 ? Math.min(100, Math.round((snapshot.sent / snapshot.total) * 100)) : 0;
@@ -114,7 +118,7 @@ export default function BroadcastModal({
       notify('Belum ada template pesan untuk dipakai.', true);
       return;
     }
-    const ok = start({ leads: recipients, template, delayMinSec: DELAY_MIN, delayMaxSec: DELAY_MAX, city });
+    const ok = start({ leads: recipients, pick, delayMinSec: DELAY_MIN, delayMaxSec: DELAY_MAX, city });
     if (!ok) notify('Tidak ada nomor WhatsApp valid di tabel ini.', true);
   }
 
@@ -161,8 +165,8 @@ export default function BroadcastModal({
                     onChange={(event) => {
                       const next = event.target.value;
                       setPreset(next);
-                      const first = templates.find((item) => next === 'all' || item.category === next);
-                      if (first) setTemplateId(first.id);
+                      const first = templates.find((item) => next !== 'all' && item.category === next);
+                      setTemplateId(first ? first.id : AUTO);
                     }}
                   >
                     <option value="all">Semua preset</option>
@@ -177,7 +181,8 @@ export default function BroadcastModal({
 
               <label className="field">
                 <span>Template pesan</span>
-                <select className="select" value={template?.id ?? ''} onChange={(event) => setTemplateId(event.target.value)}>
+                <select className="select" value={auto ? AUTO : (manual?.id ?? '')} onChange={(event) => setTemplateId(event.target.value)}>
+                  <option value={AUTO}>Otomatis — sesuai template kategori tiap prospek</option>
                   {visibleTemplates.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}

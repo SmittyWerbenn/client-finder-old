@@ -9,7 +9,7 @@ import {
   linkedInXrayUrl,
   normalizeWaPhone,
   waLink,
-  categoryMatchKey,
+  templateForLead,
   type WaTemplate,
 } from '@/lib/outreach';
 
@@ -93,8 +93,7 @@ export default function ProspectTable({
   }, [openMenu]);
 
   function preferredTemplate(lead: Lead): WaTemplate | undefined {
-    const key = categoryMatchKey(lead.sector, lead.subCategory);
-    return templates.find((item) => item.match === key) ?? templates.find((item) => !item.match) ?? templates[0];
+    return templateForLead(lead, templates);
   }
 
   function sendWa(lead: Lead, template: WaTemplate) {
@@ -321,7 +320,7 @@ export default function ProspectTable({
                                 const tpl = preferredTemplate(row);
                                 if (tpl) sendWa(row, tpl);
                               }}
-                              title={phone ? 'Kirim WhatsApp dengan template pertama' : 'Nomor WhatsApp tidak tersedia'}
+                              title={phone ? `Kirim WhatsApp (template: ${preferredTemplate(row)?.name ?? '-'})` : 'Nomor WhatsApp tidak tersedia'}
                               aria-label={`Kirim WhatsApp ke ${row.name}`}
                             >
                               <svg className="wa-ico" viewBox="0 0 24 24" role="img" aria-hidden="true" focusable="false">
@@ -340,6 +339,9 @@ export default function ProspectTable({
                             </button>
                             {openMenu === row.id ? (
                               <div className="wa-menu" role="menu">
+                                <button type="button" role="menuitem" onClick={() => sendWa(row, preferredTemplate(row) ?? templates[0])}>
+                                  <b>Otomatis (template kategori)</b>
+                                </button>
                                 {templates.map((template) => (
                                   <button
                                     key={template.id}

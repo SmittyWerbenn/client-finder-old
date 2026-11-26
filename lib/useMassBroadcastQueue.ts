@@ -18,7 +18,8 @@ export type BroadcastSnapshot = {
 
 export type BroadcastStartInput = {
   leads: Lead[];
-  template: WaTemplate;
+  /** Memilih template untuk tiap lead (mis. template kategori masing-masing). */
+  pick: (lead: Lead) => WaTemplate | undefined;
   /** Jeda acak antar chat (detik) — mitigasi anti-spam WhatsApp. */
   delayMinSec: number;
   delayMaxSec: number;
@@ -51,7 +52,7 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
 
   const onSentRef = useRef(handlers.onSent);
   onSentRef.current = handlers.onSent;
-  const templateRef = useRef<WaTemplate | null>(null);
+  const pickRef = useRef<BroadcastStartInput['pick'] | null>(null);
   const cityRef = useRef('');
 
   const queueRef = useRef<QueueItem[]>([]);
@@ -126,7 +127,7 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
       return;
     }
 
-    const template = templateRef.current;
+    const template = pickRef.current?.(item.lead);
     const url = template ? waLink(item.lead, template.body, cityRef.current || item.lead.city || '') : null;
 
     let win: Window | null = null;
@@ -164,7 +165,7 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
     else schedule();
   }
 
-  const start = useCallback(({ leads, template, delayMinSec, delayMaxSec, city }: BroadcastStartInput) => {
+  const start = useCallback(({ leads, pick, delayMinSec, delayMaxSec, city }: BroadcastStartInput) => {
     clearTimers();
 
     const queue: QueueItem[] = [];
@@ -174,7 +175,7 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
     }
     if (queue.length === 0) return false;
 
-    templateRef.current = template;
+    pickRef.current = pick;
     cityRef.current = city;
     queueRef.current = queue;
     indexRef.current = 0;
