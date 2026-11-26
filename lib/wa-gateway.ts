@@ -99,3 +99,25 @@ export async function gatewayHealth(): Promise<{ ok: boolean; url: string }> {
     return { ok: false, url: base };
   }
 }
+
+/** Device pertama yang sudah login (dipakai untuk broadcast). */
+export async function connectedDevice(): Promise<WaDevice | null> {
+  return (await listDevices()).find((d) => d.state === 'logged_in') ?? null;
+}
+
+/** Kirim pesan teks lewat GoWA memakai device yang sedang login. */
+export async function sendText(phone: string, message: string): Promise<void> {
+  const device = await connectedDevice();
+  if (!device) {
+    throw new HttpError(409, 'WA_NO_DEVICE', 'Belum ada device WhatsApp yang login. Scan QR dulu di menu Pengaturan.');
+  }
+  const res = await gw('/send/message', {
+    method: 'POST',
+    headers: { 'X-Device-Id': device.id },
+    body: JSON.stringify({ phone, message }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new HttpError(502, 'WA_SEND_FAILED', body?.message || `Gateway error ${res.status}`);
+  }
+}

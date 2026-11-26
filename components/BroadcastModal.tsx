@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { apiFetch } from '@/lib/client-api';
 import type { Lead, LeadStatus } from '@/lib/types';
 import { normalizeWaPhone, renderTemplate, templateContextFor, templateForLead, type WaTemplate } from '@/lib/outreach';
 import { useMassBroadcastQueue } from '@/lib/useMassBroadcastQueue';
 
 const AUTO = '__auto__';
-const DELAY_MIN = 5;
-const DELAY_MAX = 15;
+const DELAY_SEC = 5;
 
 function formatDuration(totalSeconds: number) {
   const seconds = Math.max(0, Math.round(totalSeconds));
@@ -35,6 +35,17 @@ export default function BroadcastModal({
 }) {
   const [templateId, setTemplateId] = useState(AUTO);
   const [preset, setPreset] = useState('all');
+  const [device, setDevice] = useState<'checking' | 'ok' | 'none'>('checking');
+
+  useEffect(() => {
+    let off = false;
+    apiFetch<{ connected: boolean }>('/api/whatsapp/send')
+      .then((r) => !off && setDevice(r.connected ? 'ok' : 'none'))
+      .catch(() => !off && setDevice('none'));
+    return () => {
+      off = true;
+    };
+  }, []);
 
   const { snapshot, start, pause, resume, stop, reset } = useMassBroadcastQueue({
     onSent: (lead) => onStatusChange(lead.id, 'Contacted', true),
@@ -67,8 +78,8 @@ export default function BroadcastModal({
   const template = recipients[0] ? pick(recipients[0]) ?? null : manual;
   const busy = snapshot.phase === 'running' || snapshot.phase === 'paused';
   const finished = snapshot.phase === 'done' || snapshot.phase === 'stopped';
-  const percent = snapshot.total > 0 ? Math.min(100, Math.round((snapshot.sent / snapshot.total) * 100)) : 0;
-  const estimate = formatDuration((recipients.length * (DELAY_MIN + DELAY_MAX)) / 2);
+  const percent = snapshot.total > 0 ? Math.min(100, Math.round(((snapshot.sent + snapshot.failed) / snapshot.total) * 100)) : 0;
+  const estimate = formatDuration(recipients.length * DELAY_SEC);
 
   const preview = useMemo(() => {
     if (!template || recipients.length === 0) return '';
@@ -77,12 +88,12 @@ export default function BroadcastModal({
 
   const phaseMessage =
     snapshot.phase === 'running'
-      ? `Mengirim ${snapshot.sent} dari ${snapshot.total} prospek...`
+      ? `Mengirim pesan ${Math.min(snapshot.sent + snapshot.failed + 1, snapshot.total)} dari ${snapshot.total}...`
       : snapshot.phase === 'paused'
-        ? `Dijeda — ${snapshot.sent} dari ${snapshot.total} terkirim`
+        ? `Dijeda — ${snapshot.sent} terkirim, ${snapshot.failed} gagal dari ${snapshot.total}`
         : snapshot.phase === 'done'
-          ? `Selesai — ${snapshot.sent} dari ${snapshot.total} chat dibuka`
-          : `Dihentikan — ${snapshot.sent} dari ${snapshot.total} chat dibuka`;
+          ? `Selesai — ${snapshot.sent} dari ${snapshot.total} pesan terkirim`
+          : `Dihentikan — ${snapshot.sent} dari ${snapshot.total} pesan terkirim`;
 
   function requestClose() {
     if (busy) {
@@ -106,7 +117,7 @@ export default function BroadcastModal({
 
   useEffect(() => {
     if (snapshot.phase === 'done') {
-      notify(`Broadcast selesai: ${snapshot.sent}/${snapshot.total} chat dibuka.`);
+      notify(`Broadcast selesai: ${snapshot.sent}/${snapshot.total} pesan terkirim${snapshot.failed ? `, ${snapshot.failed} gagal` : ''}.`);
     } else if (snapshot.phase === 'stopped') {
       notify(`Broadcast dihentikan di ${snapshot.sent}/${snapshot.total}.`, true);
     }
@@ -118,7 +129,7 @@ export default function BroadcastModal({
       notify('Belum ada template pesan untuk dipakai.', true);
       return;
     }
-    const ok = start({ leads: recipients, pick, delayMinSec: DELAY_MIN, delayMaxSec: DELAY_MAX, city });
+    const ok = start({ leads: recipients, pick, delayMinSec: DELAY_SEC, delayMaxSec: DELAY_SEC, city });
     if (!ok) notify('Tidak ada nomor WhatsApp valid di tabel ini.', true);
   }
 
@@ -134,7 +145,7 @@ export default function BroadcastModal({
           <div>
             <h2>Broadcast WhatsApp</h2>
             <p>
-              Kirim pesan ke {recipients.length} kontak · jeda acak {DELAY_MIN}–{DELAY_MAX} dtk
+              Kirim pesan ke {recipients.length} kontak · jeda {DELAY_SEC} dtk per pesan
             </p>
           </div>
           <button type="button" className="modal-close" onClick={requestClose} aria-label="Tutup">
@@ -202,15 +213,21 @@ export default function BroadcastModal({
                 <span>Estimasi waktu</span>
                 <strong>± {estimate}</strong>
                 <small>
-                  {recipients.length} chat · jeda acak {DELAY_MIN}–{DELAY_MAX} dtk per chat
+                  {recipients.length} pesan · jeda {DELAY_SEC} dtk per pesan
                 </small>
               </div>
 
+              {device === 'none' ? (
+                <div className="broadcast-warn">
+                  <b>⚠ Belum ada device WhatsApp yang login.</b>
+                  <span>Scan QR dulu di menu Pengaturan sebelum memulai broadcast.</span>
+                </div>
+              ) : null}
+
               <p className="broadcast-hint">
-                <b>Anti-blokir WhatsApp:</b> setiap pesan dikirim dengan jeda acak {DELAY_MIN}–{DELAY_MAX} detik
-                dan teks spintax diacak per nomor, jadi tidak ada pesan identik yang dikirim beruntun. Pastikan{' '}
-                <b>pop-up</b> untuk <code>wa.me</code> diizinkan (ikon pop-up di address bar → <i>Always allow</i>)
-                dan jangan tutup tab ClientFinder selama broadcast berjalan.
+                <b>Dikirim otomatis:</b> pesan langsung dikirim lewat device WhatsApp yang terhubung, tanpa membuka
+                tab wa.me, dengan jeda {DELAY_SEC} detik antar pesan. Teks spintax diacak per nomor. Jangan tutup tab
+                ClientFinder selama broadcast berjalan.
               </p>
             </>
           ) : (
@@ -254,8 +271,12 @@ export default function BroadcastModal({
                     <strong>{snapshot.sent}</strong>
                   </div>
                   <div>
+                    <span>Gagal</span>
+                    <strong>{snapshot.failed}</strong>
+                  </div>
+                  <div>
                     <span>Sisa</span>
-                    <strong>{Math.max(0, snapshot.total - snapshot.sent)}</strong>
+                    <strong>{Math.max(0, snapshot.total - snapshot.sent - snapshot.failed)}</strong>
                   </div>
                   <div>
                     <span>Total</span>
@@ -266,26 +287,23 @@ export default function BroadcastModal({
                 {snapshot.phase === 'running' ? (
                   <p className="broadcast-next">
                     {snapshot.sent === 0
-                      ? 'Membuka chat pertama...'
+                      ? 'Mengirim pesan pertama...'
                       : snapshot.nextIn > 0
-                        ? `Chat berikutnya dalam ~${snapshot.nextIn} dtk`
-                        : 'Membuka chat berikutnya...'}
+                        ? `Pesan berikutnya dalam ~${snapshot.nextIn} dtk`
+                        : 'Mengirim pesan berikutnya...'}
                   </p>
                 ) : null}
 
                 {snapshot.currentName ? (
                   <p className="broadcast-current">
-                    Terakhir dibuka: <b>{snapshot.currentName}</b>
+                    Terakhir dikirim: <b>{snapshot.currentName}</b>
                   </p>
                 ) : null}
 
-                {snapshot.blocked > 0 ? (
+                {snapshot.failed > 0 ? (
                   <div className="broadcast-warn">
-                    <b>⚠ {snapshot.blocked} tab diblokir pop-up blocker.</b>
-                    <span>
-                      Klik ikon pop-up di address bar → pilih <i>Always allow</i> untuk wa.me, lalu ulangi
-                      broadcast. Status baris yang sudah diproses tetap tercatat Contacted.
-                    </span>
+                    <b>⚠ {snapshot.failed} pesan gagal dikirim.</b>
+                    {snapshot.lastError ? <span>Error terakhir: {snapshot.lastError}</span> : null}
                   </div>
                 ) : null}
 
@@ -295,8 +313,8 @@ export default function BroadcastModal({
                       {snapshot.phase === 'done' ? 'Broadcast selesai.' : 'Broadcast dihentikan.'}
                     </b>
                     <span>
-                      {snapshot.sent - snapshot.blocked} tab WA berhasil dibuka, {snapshot.blocked} diblokir.
-                      Baris yang diproses otomatis menjadi Contacted.
+                      {snapshot.sent} pesan terkirim, {snapshot.failed} gagal. Prospek yang terkirim
+                      otomatis menjadi Contacted.
                     </span>
                   </div>
                 ) : null}
@@ -315,7 +333,7 @@ export default function BroadcastModal({
                 type="button"
                 className="btn btn-primary"
                 onClick={handleStart}
-                disabled={recipients.length === 0 || !template}
+                disabled={recipients.length === 0 || !template || device !== 'ok'}
               >
                 Mulai Broadcast
               </button>

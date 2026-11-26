@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Lead } from './types';
-import { normalizeWaPhone, waLink, type WaTemplate } from './outreach';
+import { apiFetch } from './client-api';
+import { normalizeWaPhone, renderTemplate, templateContextFor, type WaTemplate } from './outreach';
 
 export type BroadcastPhase = 'idle' | 'running' | 'paused' | 'done' | 'stopped';
 
@@ -10,7 +11,8 @@ export type BroadcastSnapshot = {
   phase: BroadcastPhase;
   total: number;
   sent: number;
-  blocked: number;
+  failed: number;
+  lastError: string | null;
   currentName: string | null;
   nextIn: number;
   elapsed: number;
@@ -20,7 +22,7 @@ export type BroadcastStartInput = {
   leads: Lead[];
   /** Memilih template untuk tiap lead (mis. template kategori masing-masing). */
   pick: (lead: Lead) => WaTemplate | undefined;
-  /** Jeda acak antar chat (detik) — mitigasi anti-spam WhatsApp. */
+  /** Jeda antar pesan (detik); min = max untuk jeda tetap. */
   delayMinSec: number;
   delayMaxSec: number;
   city: string;
@@ -32,7 +34,8 @@ const INITIAL: BroadcastSnapshot = {
   phase: 'idle',
   total: 0,
   sent: 0,
-  blocked: 0,
+  failed: 0,
+  lastError: null,
   currentName: null,
   nextIn: 0,
   elapsed: 0,
@@ -41,11 +44,11 @@ const INITIAL: BroadcastSnapshot = {
 /**
  * Antrean broadcast WhatsApp di sisi client.
  *
- * Membuka satu tab wa.me per kontak dengan jeda acak di antara pengiriman,
- * memperbarui progress, dan menyediakan pause / resume / stop. Pesan di-render
- * ulang per penerima sehingga spintax menghasilkan variasi teks yang unik.
- * Tab dibuka lewat `window.open` — pop-up blocker browser bisa memblokir tab
- * ke-2 dan seterusnya, sehingga jumlah tab yang gagal dihitung di `blocked`.
+ * Mengirim pesan langsung lewat API gateway WhatsApp (/api/whatsapp/send),
+ * satu per kontak dengan jeda di antara pengiriman, memperbarui progress, dan
+ * menyediakan pause / resume / stop. Pesan di-render ulang per penerima
+ * sehingga spintax menghasilkan variasi teks yang unik. Kegagalan per nomor
+ * dihitung di `failed` dan tidak menghentikan antrean.
  */
 export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void } = {}) {
   const [snapshot, setSnapshot] = useState<BroadcastSnapshot>(INITIAL);
@@ -68,7 +71,7 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
   const pauseStartRef = useRef(0);
   const phaseRef = useRef<BroadcastPhase>('idle');
   const sentRef = useRef(0);
-  const blockedRef = useRef(0);
+  const failedRef = useRef(0);
 
   function clearTimers() {
     if (timerRef.current !== null) {
@@ -117,7 +120,7 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
     timerRef.current = window.setTimeout(sendNext, ms);
   }
 
-  function sendNext() {
+  async function sendNext() {
     timerRef.current = null;
     if (phaseRef.current !== 'running') return;
 
@@ -128,41 +131,45 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
     }
 
     const template = pickRef.current?.(item.lead);
-    const url = template ? waLink(item.lead, template.body, cityRef.current || item.lead.city || '') : null;
-
-    let win: Window | null = null;
-    if (url) {
-      try {
-        win = window.open(url, '_blank');
-      } catch {
-        win = null;
-      }
-    }
-    if (!win) {
-      blockedRef.current += 1;
+    const phone = normalizeWaPhone(item.lead.whatsapp ?? item.lead.phoneRaw);
+    let ok = false;
+    let error: string | null = null;
+    if (!template || !phone) {
+      error = 'Template atau nomor tidak tersedia.';
     } else {
+      const message = renderTemplate(template.body, templateContextFor(item.lead, cityRef.current || item.lead.city || ''));
       try {
-        win.opener = null;
-      } catch {
-        // cross-origin window — abaikan
+        await apiFetch('/api/whatsapp/send', { method: 'POST', body: JSON.stringify({ phone, message }) });
+        ok = true;
+      } catch (e) {
+        error = e instanceof Error ? e.message : 'Gagal mengirim.';
       }
     }
+
+    // Dihentikan saat request berjalan: hasil tetap dicatat, tapi tidak lanjut.
+    if ((phaseRef.current as BroadcastPhase) === 'idle') return;
 
     indexRef.current += 1;
-    sentRef.current += 1;
-    onSentRef.current?.(item.lead);
+    if (ok) {
+      sentRef.current += 1;
+      onSentRef.current?.(item.lead);
+    } else {
+      failedRef.current += 1;
+    }
 
     const isLast = indexRef.current >= queueRef.current.length;
     setSnapshot((prev) => ({
       ...prev,
       sent: sentRef.current,
-      blocked: blockedRef.current,
+      failed: failedRef.current,
+      lastError: error ?? prev.lastError,
       currentName: item.lead.name,
       nextIn: isLast ? 0 : Math.ceil(nextDelayRef.current),
     }));
 
+    if ((phaseRef.current as BroadcastPhase) === 'stopped') return;
     if (isLast) finish('done');
-    else schedule();
+    else if ((phaseRef.current as BroadcastPhase) === 'running') schedule();
   }
 
   const start = useCallback(({ leads, pick, delayMinSec, delayMaxSec, city }: BroadcastStartInput) => {
@@ -180,7 +187,7 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
     queueRef.current = queue;
     indexRef.current = 0;
     sentRef.current = 0;
-    blockedRef.current = 0;
+    failedRef.current = 0;
     delayMinRef.current = Math.max(1, Math.min(delayMinSec, delayMaxSec));
     delayMaxRef.current = Math.max(delayMinRef.current, delayMaxSec);
     nextDelayRef.current = randomDelay();
@@ -193,7 +200,8 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
       phase: 'running',
       total: queue.length,
       sent: 0,
-      blocked: 0,
+      failed: 0,
+      lastError: null,
       currentName: null,
       nextIn: 0,
       elapsed: 0,
@@ -237,7 +245,7 @@ export function useMassBroadcastQueue(handlers: { onSent?: (lead: Lead) => void 
     queueRef.current = [];
     indexRef.current = 0;
     sentRef.current = 0;
-    blockedRef.current = 0;
+    failedRef.current = 0;
     startedAtRef.current = 0;
     pausedTotalRef.current = 0;
     pauseStartRef.current = 0;
