@@ -103,7 +103,8 @@ async function assertUnique(
     'lower(sector) = lower(?)',
     'lower(sub_category) = lower(?)',
   ];
-  const params: Array<string | null> = [ownerId, sector, subCategory];
+  const params: string[] = ownerId === null ? [] : [ownerId];
+  params.push(sector, subCategory);
   if (excludeId) {
     clauses.push('id <> ?');
     params.push(excludeId);
