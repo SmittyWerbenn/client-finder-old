@@ -1,8 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Lead, LeadStatus } from '@/lib/types';
-import { LEAD_STATUSES } from '@/lib/outreach';
+import { LEAD_STATUSES, type WaTemplate } from '@/lib/outreach';
+import type { SessionUser } from '@/lib/auth';
+import ProspectTable from './ProspectTable';
 import { apiFetch } from '@/lib/client-api';
 import { downloadBase64File } from '@/lib/download';
 
@@ -49,11 +51,19 @@ export default function LeadsManager({
   initialLeads,
   initialCounts,
   initialCategories,
+  templates,
+  user,
+  demo = false,
 }: {
   initialLeads: Lead[];
   initialCounts: Record<LeadStatus | 'all', number>;
   initialCategories: CategoryFacet[];
+  templates: WaTemplate[];
+  user: SessionUser;
+  demo?: boolean;
 }) {
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (refreshTimer.current) clearTimeout(refreshTimer.current); }, []);
   const [leads, setLeads] = useState(initialLeads);
   const [counts, setCounts] = useState(initialCounts);
   const [categories, setCategories] = useState(initialCategories);
@@ -184,15 +194,20 @@ export default function LeadsManager({
     }
   }
 
-  async function changeStatus(lead: Lead, status: LeadStatus) {
+  async function changeStatus(id: string, status: LeadStatus, silent = false) {
     const previous = leads;
-    setLeads((current) => current.map((item) => (item.id === lead.id ? { ...item, status } : item)));
+    setLeads((current) => current.map((item) => (item.id === id ? { ...item, status } : item)));
     try {
-      await apiFetch(`/api/leads/${encodeURIComponent(lead.id)}`, {
+      await apiFetch(`/api/leads/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
-      await refresh();
+      if (silent) {
+        if (refreshTimer.current) clearTimeout(refreshTimer.current);
+        refreshTimer.current = setTimeout(() => void refresh().catch(() => {}), 2000);
+      } else {
+        await refresh();
+      }
     } catch (err) {
       setLeads(previous);
       flash(err instanceof Error ? err.message : 'Gagal memperbarui status.', true);
@@ -280,25 +295,6 @@ export default function LeadsManager({
 
       <div className="card">
         <div className="card-head results-head">
-          <div className="pipeline-chips" role="group" aria-label="Filter status">
-            <button
-              type="button"
-              className={`chip-filter ${statusFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setStatusFilter('all')}
-            >
-              Semua <b>{counts.all}</b>
-            </button>
-            {LEAD_STATUSES.map((status) => (
-              <button
-                key={status.value}
-                type="button"
-                className={`chip-filter st-${status.value.toLowerCase()} ${statusFilter === status.value ? 'active' : ''}`}
-                onClick={() => setStatusFilter(status.value)}
-              >
-                {status.label} <b>{counts[status.value]}</b>
-              </button>
-            ))}
-          </div>
           <form
             className="inline-search lead-filters"
             onSubmit={(event) => {
@@ -361,97 +357,36 @@ export default function LeadsManager({
           </div>
         ) : null}
 
-        <div className="table-wrap">
-          <table className="prospects prospects--leads">
-            <colgroup>
-              <col className="col-biz" />
-              <col className="col-owner" />
-              <col className="col-contact" />
-              <col className="col-city" />
-              <col className="col-status" />
-              <col className="col-aksi" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>Bisnis</th>
-                <th>Pemilik</th>
-                <th>Kontak</th>
-                <th>Kota</th>
-                <th>Status</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((lead) => (
-                <tr key={lead.id}>
-                  <td data-label="Bisnis">
-                    <div className="biz-name">{lead.name}</div>
-                    <span className="cell-sub">
-                      {lead.subCategory} · {lead.source}
-                    </span>
-                  </td>
-                  <td data-label="Pemilik">{lead.ownerName ?? '—'}</td>
-                  <td data-label="Kontak">
-                    {lead.whatsapp ? (
-                      <a className="wa-link" href={`https://wa.me/${lead.whatsapp}`} target="_blank" rel="noreferrer">
-                        {lead.phoneDisplay ?? lead.whatsapp}
-                      </a>
-                    ) : (
-                      <span className="wa-none">tanpa telepon</span>
-                    )}
-                  </td>
-                  <td data-label="Kota">{lead.city}</td>
-                  <td data-label="Status">
-                    <select
-                      className={`status-select st-${lead.status.toLowerCase()}`}
-                      value={lead.status}
-                      onChange={(event) => void changeStatus(lead, event.target.value as LeadStatus)}
-                    >
-                      {LEAD_STATUSES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td data-label="Aksi">
-                    <div className="row-actions">
-                      <button type="button" className="btn btn-sm btn-ghost" onClick={() => startEdit(lead)}>
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger"
-                        onClick={() => void remove(lead)}
-                        disabled={busyId === lead.id}
-                      >
-                        {busyId === lead.id ? '…' : 'Hapus'}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {visible.length === 0 ? (
-          <div className="empty-state">
-            <div className="icon">▤</div>
-            <h3>{hasFilter ? 'Tidak ada lead pada filter ini' : 'Belum ada lead'}</h3>
-            <p>
-              {hasFilter
-                ? 'Ubah atau reset filter untuk melihat lead lain.'
-                : 'Jalankan pencarian prospek atau tambahkan lead manual.'}
-            </p>
-          </div>
-        ) : (
-          <div className="table-toolbar">
-            <span>
-              Menampilkan <b>{visible.length}</b> dari <b>{leads.length}</b> lead
-            </span>
-          </div>
-        )}
+        <ProspectTable
+          rows={visible}
+          totalCount={leads.length}
+          noun="lead"
+          city=""
+          templates={templates}
+          counts={counts}
+          statusFilter={statusFilter}
+          onStatusFilter={setStatusFilter}
+          onStatusChange={(id, status, silent) => void changeStatus(id, status, silent)}
+          user={user}
+          demo={demo}
+          onExport={() => void exportRows()}
+          notify={flash}
+          renderRowActions={(lead) => (
+            <>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => startEdit(lead)}>
+                Edit
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                onClick={() => void remove(lead)}
+                disabled={busyId === lead.id}
+              >
+                {busyId === lead.id ? '…' : 'Hapus'}
+              </button>
+            </>
+          )}
+        />
       </div>
 
       {showForm ? (

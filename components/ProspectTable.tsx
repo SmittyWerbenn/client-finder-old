@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Lead, LeadStatus } from '@/lib/types';
 import type { SessionUser } from '@/lib/auth';
 import BroadcastModal from './BroadcastModal';
@@ -39,6 +39,8 @@ export default function ProspectTable({
   notify,
   loading,
   note,
+  renderRowActions,
+  noun = 'prospek',
 }: {
   rows: Lead[];
   totalCount: number;
@@ -48,13 +50,15 @@ export default function ProspectTable({
   statusFilter: LeadStatus | 'all';
   onStatusFilter: (value: LeadStatus | 'all') => void;
   onStatusChange: (id: string, status: LeadStatus, silent?: boolean) => void;
-  onClaim: (id: string, action: 'claim' | 'release') => void;
+  onClaim?: (id: string, action: 'claim' | 'release') => void;
   user: SessionUser;
   demo?: boolean;
   onExport: () => void;
   notify: (message: string, isError?: boolean) => void;
   loading?: boolean;
   note?: string;
+  renderRowActions?: (row: Lead) => ReactNode;
+  noun?: string;
 }) {
   const [page, setPage] = useState(1);
   const [showBroadcast, setShowBroadcast] = useState(false);
@@ -107,7 +111,7 @@ export default function ProspectTable({
     <div className="card results-card">
       <div className="card-head results-head">
         <div className="results-title">
-          <strong>{totalCount} prospek</strong>
+          <strong>{totalCount} {noun}</strong>
           <span className="cell-sub">{note ?? 'Data prospek · siap dihubungi'}</span>
         </div>
 
@@ -169,10 +173,11 @@ export default function ProspectTable({
       ) : rows.length === 0 ? (
         <div className="empty-state">
           <div className="icon">⌕</div>
-          <h3>Belum ada prospek yang cocok</h3>
+          <h3>{noun === 'lead' ? 'Tidak ada lead yang cocok' : 'Belum ada prospek yang cocok'}</h3>
           <p>
-            Jalankan pencarian baru, longgarkan filter rating/ulasan, atau ubah filter status website. Filter
-            &quot;tanpa website&quot; hanya opsional, bukan syarat sistem.
+            {noun === 'lead'
+              ? 'Ubah atau reset filter, atau tambahkan lead baru.'
+              : 'Jalankan pencarian baru, longgarkan filter rating/ulasan, atau ubah filter status website.'}
           </p>
         </div>
       ) : (
@@ -301,12 +306,12 @@ export default function ProspectTable({
                       </td>
                       <td data-label="Aksi">
                         <div className="row-actions">
-                          {!demo && row.assignedToId === user.id ? (
+                          {onClaim && !demo && row.assignedToId === user.id ? (
                             <button type="button" className="btn btn-sm btn-ghost" onClick={() => onClaim(row.id, 'release')}>
                               Lepas
                             </button>
                           ) : null}
-                          {!demo && !row.assignedToId && user.role !== 'ADMIN' ? (
+                          {onClaim && !demo && !row.assignedToId && user.role !== 'ADMIN' ? (
                             <button type="button" className="btn btn-sm btn-ghost" onClick={() => onClaim(row.id, 'claim')}>
                               Ambil
                             </button>
@@ -364,6 +369,7 @@ export default function ProspectTable({
                           >
                             in
                           </a>
+                          {renderRowActions ? renderRowActions(row) : null}
                         </div>
                       </td>
                     </tr>
@@ -375,7 +381,7 @@ export default function ProspectTable({
 
           <div className="table-toolbar">
             <span>
-              Menampilkan <b>{start}</b>–<b>{end}</b> dari <b>{rows.length}</b> prospek terfilter
+              Menampilkan <b>{start}</b>–<b>{end}</b> dari <b>{rows.length}</b> {noun} terfilter
               {rows.length !== totalCount ? ` (dari ${totalCount} hasil)` : ''}
             </span>
             <div className="pager">

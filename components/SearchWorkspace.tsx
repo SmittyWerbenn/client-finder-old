@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Category, Lead, LeadStatus, SearchMeta, SearchResponse, UsageSnapshot } from '@/lib/types';
 import type { SessionUser } from '@/lib/auth';
 import { PROVINCES, citiesForProvince, provinceOfCity } from '@/lib/locations';
@@ -48,6 +48,40 @@ export default function SearchWorkspace({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(denied ? 'Role akun Anda tidak punya akses ke menu tersebut.' : null);
   const [toast, setToast] = useState<Toast | null>(null);
+
+  // Simpan hasil pencarian per sesi browser agar tidak hilang saat pindah menu.
+  const storageKey = `cf-search:${user.id}`;
+  const hydrated = useRef(false);
+  useEffect(() => {
+    if (!demo) {
+      try {
+        const raw = window.sessionStorage.getItem(storageKey);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved.tab === 'category' || saved.tab === 'name') setTab(saved.tab);
+          if (typeof saved.categoryId === 'string') setCategoryId(saved.categoryId);
+          if (typeof saved.province === 'string') setProvince(saved.province);
+          if (typeof saved.city === 'string') setCity(saved.city);
+          if (typeof saved.nameQuery === 'string') setNameQuery(saved.nameQuery);
+          if (saved.filters) setFilters({ ...DEFAULT_FILTERS, ...saved.filters });
+          if (Array.isArray(saved.leads) && saved.leads.length > 0) setLeads(saved.leads);
+          if (saved.meta) setMeta(saved.meta);
+          if (saved.usage) setUsage(saved.usage);
+        }
+      } catch {}
+    }
+    hydrated.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (demo || !hydrated.current) return;
+    try {
+      window.sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({ tab, categoryId, province, city, nameQuery, filters, leads, meta, usage }),
+      );
+    } catch {}
+  }, [demo, storageKey, tab, categoryId, province, city, nameQuery, filters, leads, meta, usage]);
 
   useEffect(() => {
     if (!toast) return;
@@ -354,6 +388,17 @@ export default function SearchWorkspace({
           </p>
 
           <div className="filter-row">
+            <label className="mini-field" style={{ flex: '1 1 280px' }}>
+              <input
+                className="input"
+                type="search"
+                style={{ width: '100%' }}
+                placeholder="Cari di hasil: nama bisnis, kota, alamat, nomor…"
+                value={filters.text}
+                onChange={(event) => setFilters({ ...filters, text: event.target.value })}
+                aria-label="Cari di hasil prospek"
+              />
+            </label>
             <label className="mini-field">
               <input
                 type="checkbox"

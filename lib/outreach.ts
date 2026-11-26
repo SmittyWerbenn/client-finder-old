@@ -19,6 +19,8 @@ export type ProspectFilters = {
   minRating: number;
   minReviews: number;
   websiteFilter: WebsiteFilter;
+  /** Pencarian teks bebas (nama bisnis, kota, alamat, kategori, nomor, pemilik). */
+  text: string;
 };
 
 export const DEFAULT_FILTERS: ProspectFilters = {
@@ -26,6 +28,7 @@ export const DEFAULT_FILTERS: ProspectFilters = {
   minRating: 0,
   minReviews: 0,
   websiteFilter: 'all',
+  text: '',
 };
 
 export const WEBSITE_FILTER_OPTIONS: { value: WebsiteFilter; label: string; short: string }[] = [
@@ -168,6 +171,17 @@ export function linkedInXrayUrl(businessName: string, city: string): string {
 }
 
 export function matchesFilters(lead: Prospect, filters: ProspectFilters): boolean {
+  const terms = (filters.text ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length > 0) {
+    const l = lead as Prospect & { ownerName?: string | null };
+    const haystack = [
+      l.name, l.sector, l.subCategory, l.city, l.address, l.phoneRaw, l.phoneDisplay, l.whatsapp, l.website, l.ownerName,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    if (!terms.every((term) => haystack.includes(term))) return false;
+  }
   if (filters.websiteFilter === 'no_website' && lead.website) return false;
   if (filters.websiteFilter === 'has_website' && !lead.website) return false;
   if (filters.phoneOnly && !normalizeWaPhone(lead.whatsapp ?? lead.phoneRaw)) return false;
