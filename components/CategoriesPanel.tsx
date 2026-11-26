@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Category, PublicUser } from '@/lib/types';
 import { apiFetch } from '@/lib/client-api';
 
@@ -33,6 +33,13 @@ export default function CategoriesPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Category[]>();
@@ -88,11 +95,15 @@ export default function CategoriesPanel({
         method: editingId ? 'PUT' : 'POST',
         body: JSON.stringify(body),
       });
-      await sync();
-      setNotice(editingId ? 'Kategori diperbarui.' : 'Kategori ditambahkan.');
+      const wasEditing = Boolean(editingId);
       reset();
+      setNotice(wasEditing ? 'Perubahan kategori berhasil tersimpan.' : 'Kategori berhasil ditambahkan.');
+      setToast({ message: wasEditing ? 'Berhasil: perubahan kategori & template WhatsApp tersimpan.' : 'Berhasil: kategori ditambahkan.', error: false });
+      await sync().catch(() => undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan kategori.');
+      const message = err instanceof Error ? err.message : 'Gagal menyimpan kategori.';
+      setError(message);
+      setToast({ message: `Gagal menyimpan: ${message}`, error: true });
     } finally {
       setSaving(false);
     }
@@ -106,8 +117,11 @@ export default function CategoriesPanel({
       await sync();
       if (editingId === category.id) reset();
       setNotice('Kategori dihapus.');
+      setToast({ message: 'Kategori berhasil dihapus.', error: false });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus kategori.');
+      const message = err instanceof Error ? err.message : 'Gagal menghapus kategori.';
+      setError(message);
+      setToast({ message: `Gagal menghapus: ${message}`, error: true });
     } finally {
       setBusyId(null);
     }
@@ -120,8 +134,11 @@ export default function CategoriesPanel({
       await apiFetch('/api/categories/reset', { method: 'POST' });
       await sync();
       setNotice('Katalog global dipulihkan.');
+      setToast({ message: 'Katalog global berhasil dipulihkan.', error: false });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memulihkan katalog.');
+      const message = err instanceof Error ? err.message : 'Gagal memulihkan katalog.';
+      setError(message);
+      setToast({ message: `Gagal memulihkan: ${message}`, error: true });
     } finally {
       setBusyId(null);
     }
@@ -269,6 +286,9 @@ export default function CategoriesPanel({
             </div>
           ) : null}
         </div>
+      </div>
+      <div className="toast-wrap" role="status" aria-live="polite">
+        {toast ? <div className={`toast ${toast.error ? 'error' : ''}`}>{toast.message}</div> : null}
       </div>
     </div>
   );
